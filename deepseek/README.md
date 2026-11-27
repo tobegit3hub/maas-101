@@ -7,7 +7,8 @@ DeepSeek 官方 API 接入目录（遵循 [design.md](../design.md) 的“一个
 | 文件 | 说明 |
 | --- | --- |
 | `.apikey` | 真实凭证，权限 `600`，已被 `.gitignore` 的 `**/.apikey` 忽略，**永不入库** |
-| `test_api.py` | 连通性探针（仅标准库，无需安装依赖） |
+| `provider.json` | endpoint、支持协议与默认模型 |
+| `test_api.py` | 探针入口，逻辑复用根目录 [probe.py](../probe.py) |
 
 ## 用法
 
