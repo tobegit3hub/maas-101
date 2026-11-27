@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- maas-101: provider credentials (never commit) ---
+# One provider per directory; the real token lives in providers/<slug>/.token.
+**/.apikey
+**/.env.local
+
+# Generated probe reports / evidence (may contain prompts and responses)
+reports/
