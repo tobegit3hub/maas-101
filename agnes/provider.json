@@ -1,0 +1,10 @@
+{
+  "name": "agnes",
+  "base_url": "https://api.agnes-ai.cn/v1",
+  "protocols": ["openai", "anthropic"],
+  "default_models": {
+    "openai": "agnes-2.5-flash",
+    "anthropic": "agnes-2.5-flash",
+    "image": "agnes-image-2.5-flash"
+  }
+}
