@@ -1,6 +1,6 @@
 # maas-101
 
-**中文** | [English](README.md)
+**中文** | [English](README.md) | [日本語](README-ja.md)
 
 面向所有 MaaS（Model-as-a-Service）供应商的**统一接入测试台**：一个供应商一个目录，凭证就地保存为 `.apikey`（永不入库），用通用的 OpenAI / Anthropic 协议探针快速验证“这把 key 能不能用、这个模型支持什么”，并输出可对比的能力矩阵。
 

@@ -1,6 +1,6 @@
 # maas-101
 
-**English** | [中文](README-zh.md)
+**English** | [中文](README-zh.md) | [日本語](README-ja.md)
 
 A **unified integration test bench for every MaaS (Model-as-a-Service) provider**. One directory per provider; credentials live there as `.apikey` and are never committed. A shared OpenAI / Anthropic probe answers, in seconds, *does this key work and what does this model support?* — and emits results you can line up into a capability matrix.
 
