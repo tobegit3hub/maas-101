@@ -1,3 +1,5 @@
+.DS_Store
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -229,3 +231,6 @@ __marimo__/
 
 # Generated probe reports / evidence (may contain prompts and responses)
 reports/
+
+# Generated images from agnes/text2image.py default output directory
+agnes-images/

@@ -1,33 +1,35 @@
 # maas-101
 
-面向所有 MaaS（Model-as-a-Service）供应商的**统一接入测试台**：一个供应商一个目录，凭证就地保存为 `.apikey`（永不入库），用通用的 OpenAI / Anthropic 协议探针快速验证“这把 key 能不能用、这个模型支持什么”，并输出可对比的能力矩阵。
+**English** | [中文](README-zh.md)
 
-## 目录结构
+A **unified integration test bench for every MaaS (Model-as-a-Service) provider**. One directory per provider; credentials live there as `.apikey` and are never committed. A shared OpenAI / Anthropic probe answers, in seconds, *does this key work and what does this model support?* — and emits results you can line up into a capability matrix.
+
+## Layout
 
 ```
 maas-101/
-├── probe.py              # 通用探针（仅标准库），所有 provider 共用
-└── deepseek/             # 一个 provider 一个目录
-    ├── .apikey           # 真实凭证，600 权限，被 .gitignore 忽略
-    ├── provider.json     # base_url / protocols / 默认模型
-    ├── test_api.py       # 探针入口，调用根目录 probe.py
-    └── README.md         # 该 provider 的备注与验证记录
+├── probe.py              # shared probe (stdlib only), used by every provider
+└── deepseek/             # one directory per provider
+    ├── .apikey           # real credential, mode 600, ignored by .gitignore
+    ├── provider.json     # base_url / protocols / default models
+    ├── test_api.py       # probe entry point, calls the root probe.py
+    └── README.md         # notes and verification record for this provider
 ```
 
-| 文件 | 是否入库 | 权限 | 说明 |
+| File | Committed | Mode | Purpose |
 | --- | --- | --- | --- |
-| `.apikey` | ❌ **永不入库** | `600` | 单个 token，不带 `Bearer` 前缀、不含引号；读取时会 `strip()` |
-| `provider.json` | ✅ | `644` | 声明式配置，见下 |
-| `test_api.py` | ✅ | `644` | 极简入口，**不要**在这里写 provider 特例 |
-| `README.md` | ✅ | `644` | endpoint、默认模型、验证记录、已知坑 |
+| `.apikey` | ❌ **never** | `600` | A single token — no `Bearer` prefix, no quotes; `strip()`ed on read |
+| `provider.json` | ✅ | `644` | Declarative config, see below |
+| `test_api.py` | ✅ | `644` | Minimal entry point — **no** provider-specific logic here |
+| `README.md` | ✅ | `644` | Endpoint, default models, verification record, known pitfalls |
 
-原则：**provider 目录只放配置与文档，所有探针逻辑集中在根目录 `probe.py`**。
+The rule: **a provider directory holds configuration and documentation only; all probe logic lives in the root `probe.py`.** Capability scripts that belong to one provider — such as [Agnes text-to-image](agnes/text2image.py) — may live in that provider's directory, but they still reuse the shared config, credential, and HTTP logic from `probe.py`.
 
-## 新增 provider
+## Adding a provider
 
-新增一个 provider 只有四步：建目录写凭证 → 写 `provider.json` → 复制探针入口 → 跑通验证。下面以 `deepseek` 为例。
+Adding a provider takes four steps: create the directory and credential → write `provider.json` → copy the probe entry point → verify it works. Worked example: `deepseek`.
 
-### 1. 建目录与凭证
+### 1. Create the directory and credential
 
 ```bash
 PROVIDER=deepseek
@@ -36,29 +38,29 @@ printf '%s' '<key>' > "$PROVIDER/.apikey"
 chmod 600 "$PROVIDER/.apikey"
 ```
 
-凭证读取顺序：环境变量 `<NAME>_API_KEY` → 同目录 `.apikey`。变量名由目录名大写、`-` 转 `_` 推导，如 `deepseek` → `DEEPSEEK_API_KEY`；也可在 `provider.json` 里用 `env` 字段覆盖。
+Credential lookup order: environment variable `<NAME>_API_KEY` → `.apikey` in the same directory. The variable name is derived from the directory name (uppercased, `-` → `_`), so `deepseek` → `DEEPSEEK_API_KEY`; override it with the `env` field in `provider.json`.
 
-`.apikey` 是明文真实凭证，靠 `.gitignore` 的 `**/.apikey` 规则排除，提交前用 `git status` 确认它没被暂存；屏幕输出由 `probe.py` 统一脱敏（`sk-xxx...abcd`）。轮换凭证只需覆盖文件内容，无需改代码。
+`.apikey` is a real credential in plaintext; the `**/.apikey` rule in `.gitignore` keeps it out of the repository. Run `git status` before committing to confirm it was not staged. All screen output from `probe.py` masks the key (`sk-xxx...abcd`). Rotating a credential means overwriting the file — no code change needed.
 
-### 2. 写 `provider.json`
+### 2. Write `provider.json`
 
-先探测真实 endpoint：
+Probe the real endpoint first:
 
 ```bash
 curl -H "Authorization: Bearer <key>" https://api.deepseek.com/v1/models
 ```
 
-返回 404 或控制台 HTML 都说明路径不对，**base_url 必须落在 `/v1`**；再从模型列表的 `supported_endpoint_types` 判断协议。
+A 404 or a console HTML page means the path is wrong: **`base_url` must point at `/v1`**. Then use `supported_endpoint_types` from the model list to decide which protocols to declare.
 
-| 字段 | 必填 | 默认 | 说明 |
+| Field | Required | Default | Notes |
 | --- | --- | --- | --- |
-| `name` | ✅ | — | provider 标识，与目录名一致 |
-| `base_url` | ✅ | — | **含 `/v1`** 的协议根地址；探针直接拼接 `/models`、`/chat/completions`、`/messages`，不要以 `/` 结尾 |
-| `protocols` | ⬜ | `["openai"]` | 支持 `openai`、`anthropic`；不带 `--protocol` 时按此顺序全部执行 |
-| `default_models` | ⬜ | `{}` | 按协议给冒烟模型，按协议各挑一个便宜、稳定的 |
-| `env` | ⬜ | `<NAME>_API_KEY` | 覆盖凭证环境变量名 |
+| `name` | ✅ | — | Provider id, matching the directory name |
+| `base_url` | ✅ | — | Protocol root **including `/v1`**; the probe appends `/models`, `/chat/completions`, and `/messages` directly, so no trailing slash |
+| `protocols` | ⬜ | `["openai"]` | Supports `openai` and `anthropic`; without `--protocol`, all declared protocols run in this order |
+| `default_models` | ⬜ | `{}` | Smoke-test model per protocol — pick one cheap, stable model for each |
+| `env` | ⬜ | `<NAME>_API_KEY` | Overrides the credential environment variable name |
 
-`deepseek` 实例（[provider.json](deepseek/provider.json)）：
+The `deepseek` example ([provider.json](deepseek/provider.json)):
 
 ```json
 {
@@ -71,9 +73,9 @@ curl -H "Authorization: Bearer <key>" https://api.deepseek.com/v1/models
 }
 ```
 
-### 3. 写 `test_api.py`
+### 3. Write `test_api.py`
 
-内容与 [deepseek/test_api.py](deepseek/test_api.py) 完全一致，新 provider 只需改 docstring 里的目录名：
+Identical to [deepseek/test_api.py](deepseek/test_api.py); a new provider only changes the directory name in the docstring:
 
 ```python
 #!/usr/bin/env python3
@@ -90,28 +92,28 @@ if __name__ == "__main__":
     raise SystemExit(main(Path(__file__).resolve().parent))
 ```
 
-### 4. 验证与使用
+### 4. Verify and use
 
 ```bash
-python3 deepseek/test_api.py                  # 列模型 + 按 protocols 冒烟
-python3 deepseek/test_api.py --protocol both  # 跑全部声明的协议
-python3 deepseek/test_api.py --models         # 只列模型
-python3 deepseek/test_api.py --model deepseek-v4-pro --prompt "你好"
-python3 deepseek/test_api.py --json           # 只输出 JSON（用于能力矩阵）
-python3 probe.py deepseek [同上参数]           # 根目录等价写法
+python3 deepseek/test_api.py                  # list models + smoke-test declared protocols
+python3 deepseek/test_api.py --protocol both  # run every declared protocol
+python3 deepseek/test_api.py --models         # list models only
+python3 deepseek/test_api.py --model deepseek-v4-pro --prompt "hello"
+python3 deepseek/test_api.py --json           # JSON only (for the capability matrix)
+python3 probe.py deepseek [same flags]        # equivalent form, run from the repo root
 ```
 
-三项都要通过：`--models` 返回模型 ID 列表（不是 HTML、不是 404）、声明的协议全部 ok、`--json` 可被 `json.load` 解析且 `ok: true`。
+All three must pass: `--models` returns a list of model IDs (not HTML, not a 404); every declared protocol reports ok; `--json` parses with `json.load` and reports `"ok": true`.
 
-探针约定：
+Probe conventions:
 
-- 模型列表统一走 OpenAI 风格的 `GET {base_url}/models`（Anthropic 协议也先试它），失败只告警不中断。
-- 鉴权：OpenAI 用 `Authorization: Bearer`；Anthropic 用 `x-api-key` + `anthropic-version: 2023-06-01`。
-- 网络层错误（TLS 中断、超时）自动重试一次；HTTP 错误不重试并回显响应体前 1200 字符。
-- 退出码：`0` 全部通过、`1` 有检查失败、`2` 配置或凭证问题。
-- `--models --json` 只返回模型列表，此时 `ok` 表示列表是否取到，`checks` 为空数组。
+- Model listing always goes through the OpenAI-style `GET {base_url}/models` — Anthropic providers try it first too. A failure only warns; it does not abort the run.
+- Auth: `Authorization: Bearer` for OpenAI; `x-api-key` plus `anthropic-version: 2023-06-01` for Anthropic.
+- Network-layer failures (interrupted TLS, timeout) are retried once; HTTP errors are not retried and echo the first 1200 characters of the response body.
+- Exit codes: `0` all checks passed, `1` a check failed, `2` a configuration or credential problem.
+- `--models --json` returns the model list only; `ok` then means the list was fetched, and `checks` is an empty array.
 
-`--json` 输出（key 已脱敏，可直接入库/汇总）：
+`--json` output (keys masked, safe to commit or aggregate):
 
 ```json
 {
@@ -125,7 +127,7 @@ python3 probe.py deepseek [同上参数]           # 根目录等价写法
       "protocol": "openai",
       "requested_model": "deepseek-flash",
       "served_model": "deepseek-flash",
-      "content": "可用",
+      "content": "Available",
       "usage": {"prompt_tokens": 35, "completion_tokens": 23, "total_tokens": 58},
       "ok": true
     }
