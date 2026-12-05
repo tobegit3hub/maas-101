@@ -1,0 +1,9 @@
+{
+  "name": "sudocode-cn",
+  "base_url": "https://aisudocode.cn/v1",
+  "protocols": ["openai", "anthropic"],
+  "default_models": {
+    "openai": "deepseek-v4-flash",
+    "anthropic": "Kimi-K2.6"
+  }
+}

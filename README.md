@@ -38,7 +38,9 @@ printf '%s' '<key>' > "$PROVIDER/.apikey"
 chmod 600 "$PROVIDER/.apikey"
 ```
 
-Credential lookup order: environment variable `<NAME>_API_KEY` → `.apikey` in the same directory. The variable name is derived from the directory name (uppercased, `-` → `_`), so `deepseek` → `DEEPSEEK_API_KEY`; override it with the `env` field in `provider.json`.
+Credential lookup order: environment variable `<NAME>_API_KEY` → the shell config named by `key_rc` in `provider.json` (`export KIMI_API_KEY=...` in `~/.zshrc` for [kimi](kimi/README.md)) → `.apikey` in the same directory. The variable name is derived from the directory name (uppercased, `-` → `_`), so `deepseek` → `DEEPSEEK_API_KEY`; override it with the `env` field in `provider.json`.
+
+With `key_rc` the credential stays in the shell config you already maintain, so the provider directory holds no `.apikey` at all.
 
 `.apikey` is a real credential in plaintext; the `**/.apikey` rule in `.gitignore` keeps it out of the repository. Run `git status` before committing to confirm it was not staged. All screen output from `probe.py` masks the key (`sk-xxx...abcd`). Rotating a credential means overwriting the file — no code change needed.
 
@@ -59,6 +61,7 @@ A 404 or a console HTML page means the path is wrong: **`base_url` must point at
 | `protocols` | ⬜ | `["openai"]` | Supports `openai` and `anthropic`; without `--protocol`, all declared protocols run in this order |
 | `default_models` | ⬜ | `{}` | Smoke-test model per protocol — pick one cheap, stable model for each |
 | `env` | ⬜ | `<NAME>_API_KEY` | Overrides the credential environment variable name |
+| `key_rc` | ⬜ | — | Read the key from an `export <ENV>=...` line in a shell config (e.g. `~/.zshrc`), so no credential file lands in the provider directory |
 
 The `deepseek` example ([provider.json](deepseek/provider.json)):
 

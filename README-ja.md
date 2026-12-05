@@ -38,7 +38,9 @@ printf '%s' '<key>' > "$PROVIDER/.apikey"
 chmod 600 "$PROVIDER/.apikey"
 ```
 
-認証情報の探索順：環境変数 `<NAME>_API_KEY` → 同じディレクトリの `.apikey`。変数名はディレクトリ名から導出されます（大文字化、`-` → `_`）。つまり `deepseek` → `DEEPSEEK_API_KEY`。`provider.json` の `env` フィールドで上書きできます。
+認証情報の探索順：環境変数 `<NAME>_API_KEY` → `provider.json` の `key_rc` が指すシェル設定（例：`~/.zshrc` の `export KIMI_API_KEY=...`） → 同じディレクトリの `.apikey`。変数名はディレクトリ名から導出されます（大文字化、`-` → `_`）。つまり `deepseek` → `DEEPSEEK_API_KEY`。`provider.json` の `env` フィールドで上書きできます。
+
+`key_rc` を使えば、認証情報は既存のシェル設定に置いたままでよく、provider ディレクトリに `.apikey` は不要です（[kimi](kimi/README.md) がこの方式）。
 
 `.apikey` は平文の実認証情報です。`.gitignore` の `**/.apikey` ルールがリポジトリへの混入を防ぎます。コミット前に `git status` を実行し、ステージされていないことを確認してください。`probe.py` の画面出力はすべてキーをマスクします（`sk-xxx...abcd`）。認証情報のローテーションはファイルの上書きだけで済み、コードの変更は不要です。
 
@@ -59,6 +61,7 @@ curl -H "Authorization: Bearer <key>" https://api.deepseek.com/v1/models
 | `protocols` | ⬜ | `["openai"]` | `openai` と `anthropic` に対応。`--protocol` 指定がなければ、宣言した全プロトコルをこの順に実行 |
 | `default_models` | ⬜ | `{}` | プロトコルごとのスモークテスト用モデル — 安価で安定したモデルを 1 つずつ選ぶ |
 | `env` | ⬜ | `<NAME>_API_KEY` | 認証情報の環境変数名を上書き |
+| `key_rc` | ⬜ | — | シェル設定（例：`~/.zshrc`）の `export <ENV>=...` 行からキーを読み、provider ディレクトリに認証ファイルを置かない |
 
 `deepseek` の例（[provider.json](deepseek/provider.json)）：
 

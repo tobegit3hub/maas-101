@@ -9,9 +9,10 @@
 
 每个 provider 目录约定包含:
     .apikey       真实凭证（600 权限，被 .gitignore 忽略）
-    provider.json 元数据：base_url / protocols / default_models
+    provider.json 元数据：base_url / protocols / default_models / env / key_rc
 
-凭证也可通过环境变量 <NAME>_API_KEY 提供（如 SUDOCODE_API_KEY），优先级高于 .apikey。
+凭证读取顺序：环境变量 <NAME>_API_KEY（如 SUDOCODE_API_KEY） → provider.json 的
+key_rc 所指 shell 配置（如 ~/.zshrc 里的 export KIMI_API_KEY=...） → 同目录 .apikey。
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -52,11 +54,37 @@ def env_var_name(cfg: dict) -> str:
     return cfg.get("env") or cfg["name"].upper().replace("-", "_") + "_API_KEY"
 
 
+def read_key_from_rc(rc_path: Path, env_name: str) -> str:
+    """从 shell 配置（~/.zshrc 等）里解析 `export NAME=value`，返回最后一次赋值的值。"""
+    if not rc_path.exists():
+        raise ProbeError(f"key_rc 指向的配置文件不存在: {rc_path}")
+    pattern = re.compile(rf"^\s*(?:export\s+)?{re.escape(env_name)}\s*=\s*(.*?)\s*$")
+    key = ""
+    for line in rc_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = pattern.match(line)
+        if not m:
+            continue
+        value = m.group(1)
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        else:
+            value = value.split("#", 1)[0].strip()
+        key = value  # 与 shell 一致：后出现的赋值覆盖前面的
+    return key
+
+
 def load_api_key(cfg: dict, provider_dir: Path) -> tuple[str, str]:
     env_name = env_var_name(cfg)
     key = os.environ.get(env_name, "").strip()
     if key:
         return key, f"env:{env_name}"
+    rc = cfg.get("key_rc")
+    if rc:
+        rc_path = Path(os.path.expanduser(str(rc)))
+        key = read_key_from_rc(rc_path, env_name)
+        if not key:
+            raise ProbeError(f"{rc_path} 中没有 {env_name}=... 这一行")
+        return key, f"{rc_path}:{env_name}"
     key_file = provider_dir / ".apikey"
     if not key_file.exists():
         raise ProbeError(f"未找到凭证: 请设置 {env_name} 或创建 {key_file}")

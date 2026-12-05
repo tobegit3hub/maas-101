@@ -1,0 +1,10 @@
+{
+  "name": "kimi",
+  "base_url": "https://api.kimi.com/coding/v1",
+  "protocols": ["openai", "anthropic"],
+  "default_models": {
+    "openai": "kimi-for-coding",
+    "anthropic": "kimi-for-coding"
+  },
+  "key_rc": "~/.zshrc"
+}

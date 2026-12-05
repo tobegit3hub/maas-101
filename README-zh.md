@@ -38,7 +38,9 @@ printf '%s' '<key>' > "$PROVIDER/.apikey"
 chmod 600 "$PROVIDER/.apikey"
 ```
 
-凭证读取顺序：环境变量 `<NAME>_API_KEY` → 同目录 `.apikey`。变量名由目录名大写、`-` 转 `_` 推导，如 `deepseek` → `DEEPSEEK_API_KEY`；也可在 `provider.json` 里用 `env` 字段覆盖。
+凭证读取顺序：环境变量 `<NAME>_API_KEY` → `provider.json` 的 `key_rc` 所指 shell 配置（如 `~/.zshrc` 里的 `export KIMI_API_KEY=...`） → 同目录 `.apikey`。变量名由目录名大写、`-` 转 `_` 推导，如 `deepseek` → `DEEPSEEK_API_KEY`；也可在 `provider.json` 里用 `env` 字段覆盖。
+
+`key_rc` 让凭证留在你已有的 shell 配置里，provider 目录不再出现 `.apikey`（[kimi](kimi/README.md) 就是这么接的）。
 
 `.apikey` 是明文真实凭证，靠 `.gitignore` 的 `**/.apikey` 规则排除，提交前用 `git status` 确认它没被暂存；屏幕输出由 `probe.py` 统一脱敏（`sk-xxx...abcd`）。轮换凭证只需覆盖文件内容，无需改代码。
 
@@ -59,6 +61,7 @@ curl -H "Authorization: Bearer <key>" https://api.deepseek.com/v1/models
 | `protocols` | ⬜ | `["openai"]` | 支持 `openai`、`anthropic`；不带 `--protocol` 时按此顺序全部执行 |
 | `default_models` | ⬜ | `{}` | 按协议给冒烟模型，按协议各挑一个便宜、稳定的 |
 | `env` | ⬜ | `<NAME>_API_KEY` | 覆盖凭证环境变量名 |
+| `key_rc` | ⬜ | — | 从 shell 配置文件（如 `~/.zshrc`）里的 `export <ENV>=...` 读 key，凭证就不必落在 provider 目录 |
 
 `deepseek` 实例（[provider.json](deepseek/provider.json)）：
 

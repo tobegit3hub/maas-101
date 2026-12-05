@@ -1,0 +1,9 @@
+{
+  "name": "sudocode",
+  "base_url": "https://sudocode.us/v1",
+  "protocols": ["openai", "anthropic"],
+  "default_models": {
+    "openai": "deepseek-v4-flash",
+    "anthropic": "claude-haiku-4-5-20251001"
+  }
+}
