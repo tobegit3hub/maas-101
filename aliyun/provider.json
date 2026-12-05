@@ -1,0 +1,8 @@
+{
+  "name": "aliyun",
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "protocols": ["openai"],
+  "default_models": {
+    "openai": "qwen-flash"
+  }
+}
